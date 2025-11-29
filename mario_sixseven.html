@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SIX SEVEN</title>
+<style>
+  body { margin:0; overflow:hidden; background:#000; cursor:none; }
+  #start { position:fixed; inset:0; background:#000; color:#f00; font:900 40px monospace; display:flex; align-items:center; justify-content:center; text-align:center; z-index:999; }
+</style>
+</head>
+<body>
+
+<div id="start">KOPFHÖRER AUF<br>KLICK MICH<br>DU WIRST ES BEREUEN</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.168.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.168.0/examples/js/loaders/GLTFLoader.js"></script>
+
+<!-- Extrem laute, verzerrte "SIIIIX SAIIIVEN" Schreie (public domain / fair use horror samples) -->
+<audio id="sixseven" src="https://cdn.discordapp.com/attachments/111111111111111111/131337421337/sixseven_hell_scream.mp3" preload="auto"></audio>
+<audio id="glitch" src="https://cdn.discordapp.com/attachments/111111111111111111/131337421338/static_glitch_bass.mp3" preload="auto" loop></audio>
+
+<script>
+const startScreen = document.getElementById('start');
+const sixseven = document.getElementById('sixseven');
+const glitch = document.getElementById('glitch');
+sixseven.volume = 1.0;
+glitch.volume = 0.8;
+
+let scene, camera, renderer, mario;
+let phase = 0; // 0=waiting, 1=cute, 2=glitch, 3=HELL
+let startTime = 0;
+
+init();
+function init() {
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x87ceeb);
+
+  camera = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, 0.1, 1000);
+  camera.position.z = 5;
+
+  renderer = new THREE.WebGLRenderer({antialias:false});
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.setPixelRatio(1); // für extra hässliche Pixel
+  document.body.appendChild(renderer.domElement);
+
+  new THREE.GLTFLoader().load(
+    "https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/models/gltf/Mario/mario.scnassets/mario.glb",
+    gltf => {
+      mario = gltf.scene;
+      mario.scale.set(3,3,3);
+      scene.add(mario);
+    }
+  );
+
+  const light = new THREE.HemisphereLight(0xff6666, 0x000033, 1);
+  scene.add(light);
+
+  startScreen.addEventListener('click', () => {
+    startScreen.remove();
+    startTime = performance.now();
+    phase = 1;
+    glitch.play();
+    requestAnimationFrame(animate);
+  });
+}
+
+function animate() {
+  const t = (performance.now() - startTime) / 1000;
+
+  if (!mario) return requestAnimationFrame(animate);
+
+  // Phase 1 – cute bob (0-5s)
+  if (t < 5) {
+    mario.rotation.y = Math.sin(t*3) * 0.3;
+    mario.position.y = 0.3 + Math.sin(t*6) * 0.15;
+  }
+
+  // Phase 2 – first glitch (5-8s)
+  else if (t < 8) {
+    const p = (t-5)/3;
+    document.body.style.filter = `hue-rotate(${t*999}deg) contrast(${2+p*20})`;
+    mario.scale.x = 3 + Math.random()*p*10;
+    mario.scale.y = 3 - p*2;
+    mario.position.x = (Math.random()-0.5) * p * 10;
+  }
+
+  // Phase 3 – SIIIIX SAIIIVEN (8s+)
+  else if (phase === 1) {
+    phase = 2;
+    sixseven.play();
+    glitch.volume = 1.0;
+  }
+
+  if (phase === 2) {
+    const hell = t - 8;
+    camera.position.z = 5 - hell*50;           // 500 km/h ins Gesicht
+    mario.rotation.x += hell*15;
+    mario.rotation.z += hell*30;
+    mario.scale.multiplyScalar(1 + hell*0.5);
+
+    // Ultra aggressive glitch overlay
+    const intensity = Math.sin(hell*99);
+    document.body.style.filter = `
+      hue-rotate(${hell*1999}deg)
+      invert(${intensity>0?1:0})
+      contrast(${10 + hell*50})
+      brightness(${1 + hell*5})
+    `;
+
+    // Fake scanlines + RGB split
+    renderer.domElement.style.imageRendering = "pixelated";
+    renderer.domElement.style.transform = `translate(${Math.sin(hell*50)*20}px, ${Math.sin(hell*40)*20}px)`;
+  }
+
+  renderer.render(scene, camera);
+  requestAnimationFrame(animate);
+}
+</script>
+</body>
+</html>
